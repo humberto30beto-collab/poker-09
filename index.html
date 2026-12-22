@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#07110d">
+  <meta name="description" content="Simulador de práctica de Texas Hold'em No Limit contra oponentes IA. Sin backend, todo en el navegador.">
+  <title>Mesa No-Limit · Texas Hold'em</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2307110d'/%3E%3Ctext x='32' y='47' font-size='42' text-anchor='middle' fill='%23d8b56a'%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Mesa No-Limit, inicio">
+        <span class="brand-mark" aria-hidden="true">♠</span>
+        <span class="brand-copy">
+          <strong>Mesa No-Limit</strong>
+          <small>Texas Hold'em · entrenamiento</small>
+        </span>
+      </a>
+
+      <div class="topbar-actions">
+        <button class="icon-button" id="helpBtn" type="button" aria-label="Cómo jugar">
+          <span aria-hidden="true">?</span>
+        </button>
+        <button class="button button-ghost" id="statsBtn" type="button">
+          <span aria-hidden="true">▥</span> Estadísticas
+        </button>
+        <button class="button button-gold" id="configBtn" type="button">
+          <span aria-hidden="true">⚙</span> Configurar
+        </button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <!-- Panel izquierdo: resumen de sesión y progreso -->
+      <aside class="panel panel-left" aria-label="Resumen de la sesión">
+        <section class="panel-section session-summary">
+          <div class="eyebrow">Mesa actual</div>
+          <div class="mode-row">
+            <span class="badge badge-gold" id="modeBadge">Mano rápida</span>
+            <span class="badge" id="blindLabel">5 / 10</span>
+          </div>
+          <div class="session-meta" id="levelLine">Nivel 1 · 4 rivales</div>
+          <div class="table-hand" id="tableHandLabel">Mano #1</div>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-heading">
+            <h2>Tu historial</h2>
+            <span class="muted small">acumulado</span>
+          </div>
+          <div class="stats-grid">
+            <div class="stat-tile">
+              <span class="stat-label">Manos</span>
+              <strong id="statHands">0</strong>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-label">Ganadas</span>
+              <strong id="statWinRate">0%</strong>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-label">VPIP</span>
+              <strong id="statVpip">0%</strong>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-label">PFR</span>
+              <strong id="statPfr">0%</strong>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-label">Agresividad</span>
+              <strong id="statAggression">0.0</strong>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-label">Showdowns</span>
+              <strong id="statShowdowns">0</strong>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel-section chart-section">
+          <div class="section-heading">
+            <h2>Evolución del stack</h2>
+            <span class="small" id="chartNet">0</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="stackChart" aria-label="Gráfico de evolución del stack"></canvas>
+            <div class="chart-empty" id="chartEmpty">Juega tu primera mano para empezar el gráfico.</div>
+          </div>
+        </section>
+
+        <section class="panel-section recent-section">
+          <div class="section-heading">
+            <h2>Últimas manos</h2>
+          </div>
+          <div class="recent-hands" id="recentHands">
+            <p class="empty-copy">Aún no hay manos completadas.</p>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Mesa y acciones -->
+      <section class="table-column" aria-label="Mesa de poker">
+        <div class="table-stage" id="tableStage">
+          <div class="poker-table" aria-hidden="true">
+            <div class="felt-texture"></div>
+            <div class="table-brand">NO LIMIT</div>
+          </div>
+
+          <div class="table-center">
+            <div class="pot-display">
+              <span class="pot-label">Bote</span>
+              <strong id="potValue">0</strong>
+            </div>
+            <div class="board" id="board" aria-label="Cartas comunitarias"></div>
+            <div class="table-meta">
+              <span class="phase-pill" id="phaseLabel">Esperando</span>
+              <span class="turn-label" id="turnLabel"></span>
+            </div>
+          </div>
+
+          <div class="seats" id="seats" aria-live="polite"></div>
+        </div>
+
+        <section class="action-dock" aria-label="Acciones de la mano">
+          <div class="action-status" id="actionStatus">
+            <span class="status-main" id="statusMain">Preparando la mesa…</span>
+            <span class="status-detail" id="statusDetail"></span>
+          </div>
+
+          <div class="action-controls" id="actionControls">
+            <button class="action-button action-fold" id="foldBtn" type="button">
+              <span>Retirarse</span>
+              <kbd>F</kbd>
+            </button>
+            <button class="action-button action-call" id="callBtn" type="button">
+              <span id="callBtnLabel">Pasar</span>
+              <kbd>C</kbd>
+            </button>
+
+            <div class="raise-control" id="raisePanel">
+              <div class="raise-head">
+                <label for="raiseSlider" id="raiseLabel">Subir a</label>
+                <output id="raiseOutput" for="raiseSlider">0</output>
+              </div>
+              <input type="range" id="raiseSlider" min="0" max="0" step="1" value="0" aria-label="Tamaño de la apuesta">
+              <div class="quick-bets" aria-label="Atajos de apuesta">
+                <button type="button" data-fraction="0.5">½ bote</button>
+                <button type="button" data-fraction="0.75">¾ bote</button>
+                <button type="button" data-fraction="1">Bote</button>
+              </div>
+            </div>
+
+            <button class="action-button action-raise" id="raiseBtn" type="button">
+              <span id="raiseBtnLabel">Subir</span>
+              <kbd>R</kbd>
+            </button>
+            <button class="action-button action-allin" id="allinBtn" type="button">
+              <span id="allinBtnLabel">All-in</span>
+              <kbd>A</kbd>
+            </button>
+          </div>
+
+          <div class="result-area" id="resultArea" hidden>
+            <div class="result-copy">
+              <div class="result-tag" id="resultTag">Resultado</div>
+              <h2 id="resultHeadline">Mano terminada</h2>
+              <p id="resultSummary"></p>
+              <div class="pot-breakdown" id="resultPots"></div>
+            </div>
+            <div class="result-actions">
+              <button class="button button-ghost" id="replayBtn" type="button">Ver replay</button>
+              <button class="button button-gold" id="nextHandBtn" type="button">Siguiente mano</button>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- Panel derecho: entrenador e historial -->
+      <aside class="panel panel-right" aria-label="Entrenador e historial de acciones">
+        <section class="panel-section coach-panel" id="coachPanel">
+          <div class="section-heading">
+            <div>
+              <div class="eyebrow">Entrenador</div>
+              <h2>Lectura de la mano</h2>
+            </div>
+            <label class="switch" id="coachToggleWrap" title="Activar o desactivar sugerencias">
+              <input type="checkbox" id="coachToggle" checked>
+              <span class="switch-track"></span>
+              <span class="sr-only">Mostrar sugerencias del entrenador</span>
+            </label>
+          </div>
+          <div class="coach-body" id="coachBody">
+            <p class="empty-copy">El entrenador analizará tu mano en tu turno.</p>
+          </div>
+        </section>
+
+        <section class="panel-section log-panel">
+          <div class="section-heading">
+            <h2>Acciones de la mano</h2>
+            <span class="live-dot" id="logLive"><span></span> en vivo</span>
+          </div>
+          <div class="action-log" id="actionLog" aria-live="polite">
+            <p class="empty-copy">La mano comenzará en un momento.</p>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="app-footer">
+      <span>Práctica sin dinero real. Todo se ejecuta en tu navegador.</span>
+      <span>Atajos: F retirarse · C pasar/igualar · R subir · A all-in · Espacio siguiente mano</span>
+    </footer>
+  </div>
+
+  <!-- ============================ CONFIGURACIÓN ============================ -->
+  <div class="modal" id="configModal" hidden>
+    <div class="modal-backdrop" data-close-modal="configModal"></div>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="configTitle">
+      <div class="modal-header">
+        <div>
+          <div class="eyebrow">Nueva partida</div>
+          <h2 id="configTitle">Configurar mesa</h2>
+        </div>
+        <button class="modal-close" type="button" data-close-modal="configModal" aria-label="Cerrar">×</button>
+      </div>
+
+      <form id="configForm">
+        <div class="form-section">
+          <label class="field">
+            <span>Tu nombre</span>
+            <input type="text" id="cfgName" maxlength="18" autocomplete="off" placeholder="Tú">
+          </label>
+
+          <label class="field">
+            <span>Oponentes IA</span>
+            <select id="cfgAiCount">
+              <option value="3">3 rivales · mesa de 4</option>
+              <option value="4">4 rivales · mesa de 5</option>
+              <option value="5">5 rivales · mesa de 6</option>
+            </select>
+          </label>
+        </div>
+
+        <fieldset class="fieldset">
+          <legend>Modo de práctica</legend>
+          <div class="mode-options">
+            <label class="mode-option">
+              <input type="radio" name="cfgMode" value="quick">
+              <span class="mode-card">
+                <strong>Mano rápida</strong>
+                <small>Stacks que se recargan al llegar a cero. Ciegas fijas.</small>
+              </span>
+            </label>
+            <label class="mode-option">
+              <input type="radio" name="cfgMode" value="training">
+              <span class="mode-card">
+                <strong>Entrenamiento</strong>
+                <small>Como la mano rápida, con equidad y consejos en tiempo real.</small>
+              </span>
+            </label>
+            <label class="mode-option">
+              <input type="radio" name="cfgMode" value="tournament">
+              <span class="mode-card">
+                <strong>Torneo</strong>
+                <small>Sin recargas. Ciegas crecientes hasta que quede un ganador.</small>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="form-section">
+          <label class="field">
+            <span>Stack inicial</span>
+            <input type="number" id="cfgStack" min="20" step="50" value="1000">
+          </label>
+          <label class="field">
+            <span>Dificultad de la IA</span>
+            <select id="cfgDifficulty">
+              <option value="easy">Fácil</option>
+              <option value="medium" selected>Medio</option>
+              <option value="hard">Difícil</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="form-section">
+          <label class="field">
+            <span>Ciega pequeña</span>
+            <input type="number" id="cfgSb" min="1" step="1" value="5">
+          </label>
+          <label class="field">
+            <span>Ciega grande</span>
+            <input type="number" id="cfgBb" min="2" step="1" value="10">
+          </label>
+        </div>
+
+        <div class="form-check">
+          <label>
+            <input type="checkbox" id="cfgBlindIncrease" checked>
+            <span>Subir ciegas por niveles en torneo</span>
+          </label>
+          <label class="field field-inline" id="handsPerLevelField">
+            <span>Cada</span>
+            <input type="number" id="cfgHandsPerLevel" min="1" max="100" step="1" value="8">
+            <span>manos</span>
+          </label>
+        </div>
+
+        <div class="form-check">
+          <label>
+            <input type="checkbox" id="cfgHints" checked>
+            <span>Mostrar equidad y sugerencias del entrenador</span>
+          </label>
+        </div>
+
+        <div class="form-note">
+          Al empezar una nueva partida se reinician los stacks de la mesa. Tus estadísticas acumuladas se conservan.
+        </div>
+
+        <div class="modal-actions">
+          <button class="button button-ghost" type="button" data-close-modal="configModal">Cancelar</button>
+          <button class="button button-gold" type="submit">Empezar nueva partida</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============================ ESTADÍSTICAS ============================ -->
+  <div class="modal" id="statsModal" hidden>
+    <div class="modal-backdrop" data-close-modal="statsModal"></div>
+    <div class="modal-dialog modal-wide" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+      <div class="modal-header">
+        <div>
+          <div class="eyebrow">Rendimiento</div>
+          <h2 id="statsTitle">Estadísticas acumuladas</h2>
+        </div>
+        <button class="modal-close" type="button" data-close-modal="statsModal" aria-label="Cerrar">×</button>
+      </div>
+
+      <div class="stats-detail-grid">
+        <div class="detail-stat"><span>Manos jugadas</span><strong id="detailHands">0</strong></div>
+        <div class="detail-stat"><span>Manos ganadas</span><strong id="detailWon">0</strong></div>
+        <div class="detail-stat"><span>VPIP</span><strong id="detailVpip">0%</strong></div>
+        <div class="detail-stat"><span>PFR</span><strong id="detailPfr">0%</strong></div>
+        <div class="detail-stat"><span>Factor de agresividad</span><strong id="detailAf">0.0</strong></div>
+        <div class="detail-stat"><span>Showdowns ganados</span><strong id="detailShowdowns">0%</strong></div>
+        <div class="detail-stat"><span>Resultado neto</span><strong id="detailNet">0</strong></div>
+        <div class="detail-stat"><span>Bote más grande</span><strong id="detailBiggestPot">0</strong></div>
+      </div>
+
+      <div class="chart-section chart-section-large">
+        <div class="section-heading">
+          <h3>Evolución del stack</h3>
+          <span class="muted small">últimas 250 manos</span>
+        </div>
+        <div class="chart-wrap chart-wrap-large">
+          <canvas id="statsChart" aria-label="Gráfico histórico del stack"></canvas>
+        </div>
+      </div>
+
+      <div class="stats-explain">
+        <p><strong>VPIP</strong> es el porcentaje de manos en las que pusiste dinero voluntariamente antes del flop. <strong>PFR</strong> mide las subidas preflop. El factor de agresividad es (apuestas + subidas) / calls.</p>
+      </div>
+
+      <div class="modal-actions">
+        <button class="button button-danger-ghost" id="resetStatsBtn" type="button">Borrar estadísticas</button>
+        <button class="button button-ghost" type="button" data-close-modal="statsModal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================ REPLAY ============================ -->
+  <div class="modal" id="replayModal" hidden>
+    <div class="modal-backdrop" data-close-modal="replayModal"></div>
+    <div class="modal-dialog modal-wide" role="dialog" aria-modal="true" aria-labelledby="replayTitle">
+      <div class="modal-header">
+        <div>
+          <div class="eyebrow">Replay paso a paso</div>
+          <h2 id="replayTitle">Mano</h2>
+        </div>
+        <button class="modal-close" type="button" data-close-modal="replayModal" aria-label="Cerrar">×</button>
+      </div>
+
+      <div class="replay-layout">
+        <div class="replay-stage">
+          <div class="replay-topline">
+            <span class="phase-pill" id="replayStreet">Preflop</span>
+            <span class="replay-pot">Bote <strong id="replayPot">0</strong></span>
+          </div>
+          <div class="board replay-board" id="replayBoard"></div>
+          <p class="replay-description" id="replayDescription"></p>
+          <div class="replay-players" id="replayPlayers"></div>
+          <div class="replay-nav">
+            <button class="button button-ghost" id="replayPrev" type="button">← Anterior</button>
+            <span id="replayStepLabel">Paso 1 / 1</span>
+            <button class="button button-ghost" id="replayNext" type="button">Siguiente →</button>
+          </div>
+        </div>
+        <div class="replay-timeline" id="replayTimeline" aria-label="Eventos de la mano"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================ AYUDA ============================ -->
+  <div class="modal" id="helpModal" hidden>
+    <div class="modal-backdrop" data-close-modal="helpModal"></div>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <div class="modal-header">
+        <div>
+          <div class="eyebrow">Guía rápida</div>
+          <h2 id="helpTitle">Cómo usar la mesa</h2>
+        </div>
+        <button class="modal-close" type="button" data-close-modal="helpModal" aria-label="Cerrar">×</button>
+      </div>
+
+      <div class="help-content">
+        <section>
+          <h3>Texas Hold'em No Limit</h3>
+          <p>Recibes dos cartas privadas y se reparten cinco comunitarias: flop (3), turn (1) y river (1). Puedes usar cualquier combinación de tus dos cartas y las cinco de la mesa para formar la mejor mano de cinco.</p>
+        </section>
+        <section>
+          <h3>Acciones</h3>
+          <ul>
+            <li><strong>Retirarse:</strong> abandonas la mano.</li>
+            <li><strong>Pasar:</strong> solo cuando no hay una apuesta pendiente.</li>
+            <li><strong>Igualar:</strong> pones la misma cantidad que la apuesta actual.</li>
+            <li><strong>Subir:</strong> aumentas la apuesta; el mínimo depende del último aumento completo.</li>
+            <li><strong>All-in:</strong> apuestas todas tus fichas. Se crean side pots si no todos pueden igualar.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>Entrenamiento</h3>
+          <p>En modo Entrenamiento se estima tu equidad con Monte Carlo contra manos aleatorias de los rivales. Es una aproximación útil, no una certeza: no conoce las cartas concretas de tus oponentes.</p>
+        </section>
+        <section>
+          <h3>Atajos de teclado</h3>
+          <p><kbd>F</kbd> retirarse · <kbd>C</kbd> pasar/igualar · <kbd>R</kbd> subir · <kbd>A</kbd> all-in · <kbd>Espacio</kbd> siguiente mano cuando la mano terminó.</p>
+        </section>
+      </div>
+
+      <div class="modal-actions">
+        <button class="button button-gold" type="button" data-close-modal="helpModal">Entendido</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script src="js/deck.js"></script>
+  <script src="js/handEvaluator.js"></script>
+  <script src="js/gameEngine.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/stats.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

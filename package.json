@@ -1,0 +1,12 @@
+{
+  "name": "mesa-no-limit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Simulador de práctica de Texas Hold'em No Limit contra IA, 100% frontend.",
+  "scripts": {
+    "test": "node --test --test-isolation=none tests/handEvaluator.test.js && node --test --test-isolation=none tests/gameEngine.test.js && node --test --test-isolation=none tests/ai.test.js && node --test --test-isolation=none tests/stats.test.js && node --test --test-isolation=none tests/ui.test.js && node --test --test-isolation=none tests/main.test.js"
+  },
+  "engines": {
+    "node": ">=22.8"
+  }
+}
